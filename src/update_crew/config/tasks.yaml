@@ -1,0 +1,147 @@
+# phpcs_task:
+#   description: >
+#     Run PHPCS on the code base.
+#   expected_output: >
+#     A list of issues found in the code base.
+#   agent: tool_runner
+
+# phpstan_task:
+#   description: >
+#     Run PHPStan on the code base.
+#   expected_output: >
+#     A list of issues found in the code base.
+#   agent: tool_runner
+
+# verify_status_task:
+#   description: >
+#     Verify that the {library} is up to date with current {php_version}.
+#     Make sure to run static analysis in the {php_version} to find any incompatibilities.
+#   expected_output: >
+#     A list of incompatibilities and issues found in the code.
+#   agent: tester
+
+# reporting_task:
+#   description: >
+#     Report each issue found in the code.
+#   expected_output: >
+#     A fully fledged report with the main topics, each with a full section of information.
+#     Formatted as markdown without '```'
+#   agent: tester
+
+# ================================
+
+determine_service_task:
+  description: >
+    Determine the correct docker compose service to run tools on the code base of {library} located in {path}. Try to 
+    use composer scripts to run the tools if available. There is ALWAYS a suitable docker composer service to run the tools on.
+  expected_output: >
+    A docker-compose service name to run tools on the code base.
+  agent: repository_analyzer
+
+ensure_dependencies_task:
+  description: >
+    Ensure that dependencies are installed dependencies in {library}.
+  expected_output: >
+    A list of dependencies installed.
+  agent: dependency_manager
+  context: ['determine_service_task']
+
+static_analysis_task:
+  description: >
+    Run PHPCS or PHPStan on the {library} code base. The static analysis tools are pre-configured in 
+    the composer.json file, so you don't need to supply any parameters usually.
+  expected_output: >
+    A list of issues in the PHP code base found by static analysis.
+  agent: static_analysis_tool_runner
+  context: ['determine_service_task', 'ensure_dependencies_task']
+
+update_phpunit_task:
+  description: >
+    Update the PHPUnit dependencies in the {library} code base.
+  expected_output: >
+    A list of dependencies updated.
+  agent: dependency_manager
+  context: ['determine_service_task', 'ensure_dependencies_task']
+
+static_analysis_phpunit_task:
+  description: >
+    Run PHPCS or PHPStan on the {library} code base. The static analysis tools are pre-configured in 
+    the composer.json file, so you don't need to supply any parameters usually.
+  expected_output: >
+    A list of issues in the PHP code base found by static analysis.
+  agent: static_analysis_tool_runner
+  context: ['update_phpunit_task']
+
+fix_code_issues_phpunit_task:
+  description: >
+    Fix the code issues caused by PHPUnit updates, that were found by static analysis.
+  expected_output: >
+    A list of issues fixed.
+  agent: code_fixer
+  context: ['static_analysis_phpunit_task']
+
+update_symfony_task:
+  description: >
+    Update the symfony framework dependencies in the {library} code base.
+  expected_output: >
+    A list of dependencies updated.
+  agent: dependency_manager
+  context: ['static_analysis_phpunit_task', 'fix_code_issues_phpunit_task']
+
+static_analysis_symfony_task:
+  description: >
+    Run PHPCS or PHPStan on the {library} code base. The static analysis tools are pre-configured in 
+    the composer.json file, so you don't need to supply any parameters usually.
+  expected_output: >
+    A list of issues in the PHP code base found by static analysis.
+  agent: static_analysis_tool_runner
+  context: ['update_symfony_task']
+
+fix_code_issues_symfony_task:
+  description: >
+    Fix the code issues caused by Symfony updates, that were found by static analysis.
+  expected_output: >
+    A list of issues fixed.
+  agent: code_fixer
+  context: ['static_analysis_symfony_task']
+
+update_dependencies_task:
+  description: >
+    Update other (non-framework) dependencies in the {library} code base.
+  expected_output: >
+    A list of dependencies updated.
+  agent: dependency_manager
+  context: ['static_analysis_symfony_task', 'fix_code_issues_symfony_task']
+
+static_analysis_dependencies_task:
+  description: >
+    Run PHPCS or PHPStan on the {library} code base. The static analysis tools are pre-configured in 
+    the composer.json file, so you don't need to supply any parameters usually.
+  expected_output: >
+    A list of issues in the PHP code base found by static analysis.
+  agent: static_analysis_tool_runner
+  context: ['update_dependencies_task'] 
+
+fix_code_issues_dependencies_task:
+  description: >
+    Fix the code issues caused by dependencies updates, that were found by static analysis.
+  expected_output: >
+    A list of issues fixed.
+  agent: code_fixer
+  context: ['static_analysis_dependencies_task']
+
+report_static_analysis_task:
+  description: >
+    Report the results of the static analysis.
+  expected_output: >
+    A concise report listing the issues found.
+  agent: tester
+  context: ['static_analysis_dependencies_task']
+
+report_dependency_management_task:
+  description: >
+    Report outdated dependencies.
+  expected_output: >
+    A concise report listing the outdated dependencies.
+  agent: tester
+  context: ['ensure_dependencies_task']
